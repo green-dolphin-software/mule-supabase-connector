@@ -2,7 +2,7 @@
 
 A free Mule 4 connector for the Supabase Data API: read and write rows and call database functions, by Green Dolphin Software.
 
-Status: **not yet tested against a real Supabase project** (local mock server only). For Mule 4.6 or later (Java 17). Not affiliated with or endorsed by Supabase or MuleSoft.
+Status: **tested against Supabase's official local stack, not yet against a hosted project.** For Mule 4.6 or later (Java 17). Not affiliated with or endorsed by Supabase or MuleSoft.
 
 ## Operations
 
@@ -53,6 +53,9 @@ The connector's parent is not in Maven Central: add `https://repository.mulesoft
 
 - 10 unit tests on a local mock server (key headers, query building, schemas, refused unfiltered updates and deletes, unsafe input, error mapping without leaks, network errors).
 - All 6 operations run in a Mule 4.6 runtime against a local mock server, from an empty Maven folder with only the two release files installed.
+- The manual workflow `Supabase local stack` starts Supabase with its official CLI and runs 17 tests of the client and 10 Mule 4.6 tests (with the jar and pom installed into an empty Maven folder) against it: read, paging, insert, update, delete, upsert, functions, another schema, error types, a wrong key and a legacy `service_role` key.
+
+On the local stack, a wrong key is not rejected by the gateway: the request runs as the `anon` role and fails only if that role has no access. Keep row level security on, or revoke `anon` access, on self-hosted setups.
 
 License: MIT, Copyright (c) 2026 Green Dolphin Software.
 

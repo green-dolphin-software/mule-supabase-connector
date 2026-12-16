@@ -1,6 +1,6 @@
 # Supabase for Mule 4: spec
 
-Not yet tested against a real Supabase project. Tests run against a local mock server.
+Tested against a local mock server and, in the manual GitHub Actions workflow, against Supabase's official local stack (CLI 2.58.5). Not yet tested against a hosted project.
 
 ## Scope (v0.1)
 Plain Java 17 client plus a Mule 4.6 SDK module for a project's Data API: select, insert, upsert, update and delete rows, and call a database function. Update and delete refuse to run without a filter.
@@ -16,4 +16,4 @@ Plain Java 17 client plus a Mule 4.6 SDK module for a project's Data API: select
 - Exchange: no connector found by name (searched 2026-12-16).
 
 ## Unverified until a real project exists
-Reply shapes and status codes on a real project, legacy key headers, non-default schemas.
+Behavior of the hosted gateway (key checking, pausing of free projects) and hosted-only limits.
