@@ -40,7 +40,14 @@ jobs:
           echo "GD_SUPABASE_URL=$url" >> "$GITHUB_ENV"
           echo "GD_SUPABASE_KEY=$key" >> "$GITHUB_ENV"
           echo "GD_SUPABASE_LEGACY_KEY=$legacy" >> "$GITHUB_ENV"
+      - name: What this gateway does with a wrong key (information only)
+        run: |
+          for t in gd_open gd_orders; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: sb_secret_not_a_real_key" "$GD_SUPABASE_URL/rest/v1/$t")
+            echo "wrong key on $t: HTTP $code"
+          done
       - name: Client code against Supabase
+        if: success() || failure()
         run: |
           mvn -B -q -s ci/settings.xml -f supabase-client/pom.xml test-compile surefire:test -Dtest=SupabaseLiveIT > "$RUNNER_TEMP/client.log" 2>&1 || true
           python3 ci/report.py "supabase-client/target/surefire-reports/TEST-*.xml"
