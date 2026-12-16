@@ -16,11 +16,12 @@ jobs:
           java-version: "17"
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.58.5
       - name: Start a throwaway Supabase
         run: |
           mkdir "$RUNNER_TEMP/stack" && cd "$RUNNER_TEMP/stack"
-          supabase init > /dev/null
+          supabase init || true
+          test -f supabase/config.toml || { echo "init made no config.toml; found:"; ls -la . supabase 2>&1; exit 1; }
           mkdir -p supabase/migrations
           cp "$GITHUB_WORKSPACE/ci/supabase-test.sql" supabase/migrations/20260101000000_gd_test.sql
           sed -i -E '/^\[api\]/,/^schemas/ s/^schemas = .*/schemas = ["public", "gd_billing"]/' supabase/config.toml
