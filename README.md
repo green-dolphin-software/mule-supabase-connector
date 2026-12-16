@@ -20,7 +20,7 @@ Filters are a JSON object of column to PostgREST condition, for example `{"statu
 ## Before you use it
 
 - **`select-rows` returns 100 rows unless you set `limit`, and `limit` is capped at 1000.** Page with `offset` to read more.
-- **A filter alone does not limit how many rows `update-rows` or `delete-rows` change.** `{"id": "gte.0"}` or `{"id": "not.is.null"}` matches the whole table. Set `maxRows` and Supabase refuses the whole update or delete if more rows match (needs PostgREST 12.2 or later). The connector also refuses some conditions that an empty variable produces, such as `neq.`, `like.*` and `not.in.()`, but it cannot catch every broad filter.
+- **A filter alone does not limit how many rows `update-rows` or `delete-rows` change.** `{"id": "gte.0"}` or `{"id": "not.is.null"}` matches the whole table. Set `maxRows` and Supabase refuses the whole update or delete if more rows match (needs PostgREST 12.2 or later). The connector also refuses some conditions that an empty variable produces, such as `neq.`, `gt.`, `like.*`, `not.in.()` and `cs.{}`, but it cannot catch every broad filter.
 - **Do not build `in.(...)` or `like` filters from user input**: a value such as `1,2,3` or `%` widens the match. `eq.` with user input is safe.
 - **Each call is limited to 60 seconds, including reading the reply,** and then fails with `SUPABASE:CONNECTIVITY`. If an insert, upsert, update, delete or function call times out, the change may still have been made.
 - **Test connection does not check the key.** It succeeds with a wrong key; the first real call is what finds out.

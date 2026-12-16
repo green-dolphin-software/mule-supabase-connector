@@ -142,20 +142,27 @@ public class SupabaseClient {
         int dot = rest.indexOf('.');
         String op = rest.substring(0, dot);
         String value = rest.substring(dot + 1);
+        if (value.isEmpty()) return negated || !op.equals("eq");
         switch (op) {
-            case "neq":
-                return !negated && value.isEmpty();
+            case "cs":
+                return emptyCollection(value);
+            case "cd":
+                return negated && emptyCollection(value);
             case "match":
             case "imatch":
                 return !negated && value.matches("[.*^$]*");
             case "like":
             case "ilike":
-                return value.isEmpty() || (!negated && value.matches("[*%]+"));
+                return !negated && value.matches("[*%]+");
             case "in":
-                return negated && value.matches("\\(\\s*\\)");
+                return negated && value.matches("\\((\\s|,|\"\")*\\)");
             default:
                 return false;
         }
+    }
+
+    private static boolean emptyCollection(String value) {
+        return value.matches("\\s*(\\{\\s*}|\\[\\s*])\\s*");
     }
 
     public String select(String table, String columns, String filtersJson, String order, Integer limit, Integer offset) {

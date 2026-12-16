@@ -112,15 +112,19 @@ class SupabaseClientTest {
     @Test
     void emptyOrMatchAllFiltersAreRefusedForUpdateAndDelete() {
         SupabaseClient c = c();
-        for (String v : new String[]{"neq.", "like.", "like.*", "like.%", "like.*%*", "ilike.", "ilike.%", "ilike.*", "match.", "match..*", "imatch.", "not.in.()", "not.in.( )", "not.like.", "not.ilike."}) {
+        for (String v : new String[]{"neq.", "like.", "like.*", "like.%", "like.*%*", "ilike.", "ilike.%", "ilike.*", "match.", "match..*", "imatch.", "not.in.()", "not.in.( )", "not.like.", "not.ilike.",
+                "not.eq.", "gt.", "gte.", "lt.", "lte.", "not.gt.", "not.gte.", "not.lt.", "not.lte.", "not.neq.", "not.match.", "not.imatch.", "is.", "not.is.", "in.", "not.in.", "cs.", "not.cs.", "cd.", "not.cd.",
+                "not.in.(\\\"\\\")", "not.in.(,)", "not.in.( , \\\"\\\")", "cs.{}", "cs.{ }", "cs.[]", "not.cd.{}", "not.cd.[]"}) {
             String f = "{\"code\":\"" + v + "\"}";
             assertThrows(SupabaseException.class, () -> c.delete("orders", f), v);
             assertThrows(SupabaseException.class, () -> c.update("orders", f, "{\"a\":1}"), v);
             assertThrows(SupabaseException.class, () -> c.delete("orders", "{\"id\":\"eq.1\",\"code\":\"" + v + "\"}"), v);
         }
         assertEquals(0, calls);
-        for (String v : new String[]{"eq.", "gte.0", "not.is.null", "neq.x", "like.ab*", "not.in.(1)"}) c.delete("orders", "{\"code\":\"" + v + "\"}");
-        assertEquals(6, calls);
+        for (String v : new String[]{"eq.", "gte.0", "not.is.null", "neq.c1", "like.c1*", "not.in.(1)", "in.()", "cs.{a}", "not.cd.{a}"}) c.delete("orders", "{\"code\":\"" + v + "\"}");
+        assertEquals(9, calls);
+        c.select("orders", null, "{\"code\":\"gt.\"}", null, null, null);
+        assertEquals(10, calls);
     }
 
     @Test
