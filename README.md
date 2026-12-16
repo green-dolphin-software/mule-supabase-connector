@@ -1,5 +1,7 @@
 # Supabase for Mule 4
 
+<img src="assets/icon.svg" alt="" width="96">
+
 A free Mule 4 connector for the Supabase Data API: read and write rows and call database functions, by Green Dolphin Software.
 
 Status: **tested against Supabase's official local stack, not yet against a hosted project.** For Mule 4.6 or later (Java 17). Not affiliated with or endorsed by Supabase or MuleSoft.
