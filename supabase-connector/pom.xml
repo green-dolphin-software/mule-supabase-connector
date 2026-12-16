@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.mule.extensions</groupId>
+    <artifactId>mule-java-extension-parent</artifactId>
+    <version>1.13.2</version>
+  </parent>
+  <groupId>ai.greendolphin.connectors</groupId>
+  <artifactId>mule-supabase-connector</artifactId>
+  <version>0.1.0</version>
+  <packaging>mule-extension</packaging>
+  <properties><min.mule.version>4.6.0</min.mule.version></properties>
+  <name>Supabase for Mule 4 (by Green Dolphin Software)</name>
+  <dependencies>
+    <!-- The client's classes are compiled into this connector (build-helper below), so the connector jar installs on
+         its own. Only Maven Central libraries remain as dependencies. -->
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.17.2</version></dependency>
+  </dependencies>
+  <build><plugins>
+    <plugin>
+      <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.5.0</version>
+      <executions><execution><id>add-client-sources</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals>
+        <configuration><sources><source>${project.basedir}/../supabase-client/src/main/java</source></sources></configuration>
+      </execution></executions>
+    </plugin>
+  </plugins></build>
+</project>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:supabase="http://www.mulesoft.org/schema/mule/supabase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/supabase http://www.mulesoft.org/schema/mule/supabase/current/mule-supabase.xsd">
+
+  <!-- Placeholder values: the test below is refused before any request is made. Use secure properties in a real app. -->
+  <supabase:config name="Supabase_Config">
+    <supabase:api-key-connection projectUrl="https://example.invalid" apiKey="placeholder"/>
+  </supabase:config>
+
+  <flow name="invalidIdFlow">
+    <supabase:select-rows config-ref="Supabase_Config" table=".."/>
+  </flow>
+</mule>
