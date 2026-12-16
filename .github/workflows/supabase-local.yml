@@ -1,0 +1,69 @@
+name: Supabase local stack
+# Runs the connector against the real Data API from Supabase's official CLI, on a throwaway local stack.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start a throwaway Supabase
+        run: |
+          mkdir "$RUNNER_TEMP/stack" && cd "$RUNNER_TEMP/stack"
+          supabase init > /dev/null
+          mkdir -p supabase/migrations
+          cp "$GITHUB_WORKSPACE/ci/supabase-test.sql" supabase/migrations/20260101000000_gd_test.sql
+          sed -i -E '/^\[api\]/,/^schemas/ s/^schemas = .*/schemas = ["public", "gd_billing"]/' supabase/config.toml
+          # "start" prints keys, so its output is never shown
+          if ! supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor > "$RUNNER_TEMP/start.log" 2>&1; then
+            echo "supabase start failed (its log is not printed because it can contain keys)"; exit 1
+          fi
+          supabase --version
+          supabase status -o env > "$RUNNER_TEMP/status.env" 2>/dev/null
+          get() { sed -n -E "s/^$1=\"?([^\"]*)\"?$/\1/p" "$RUNNER_TEMP/status.env"; }
+          url=$(get API_URL); key=$(get SECRET_KEY); legacy=$(get SERVICE_ROLE_KEY)
+          for v in $(sed -n -E 's/^[A-Z0-9_]*(KEY|SECRET)[A-Z0-9_]*="?([^"]*)"?$/\2/p' "$RUNNER_TEMP/status.env"); do echo "::add-mask::$v"; done
+          rm -f "$RUNNER_TEMP/status.env" "$RUNNER_TEMP/start.log"
+          test -n "$url" || { echo "no API_URL"; exit 1; }
+          test -n "$key" || { echo "this CLI version gave no SECRET_KEY"; exit 1; }
+          echo "GD_SUPABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "GD_SUPABASE_KEY=$key" >> "$GITHUB_ENV"
+          echo "GD_SUPABASE_LEGACY_KEY=$legacy" >> "$GITHUB_ENV"
+      - name: Client code against Supabase
+        run: |
+          mvn -B -q -s ci/settings.xml -f supabase-client/pom.xml test-compile surefire:test -Dtest=SupabaseLiveIT > "$RUNNER_TEMP/client.log" 2>&1 || true
+          python3 ci/report.py "supabase-client/target/surefire-reports/TEST-*.xml"
+      - name: Mule 4.6 with the installable jar against Supabase
+        if: success() || failure()
+        run: |
+          set +e
+          test -n "$GD_SUPABASE_KEY" || { echo "stack did not start"; exit 1; }
+          mvn -B -q -s ci/settings.xml -f supabase-client/pom.xml clean install -DskipTests > /dev/null 2>&1 || { echo "client build failed"; exit 1; }
+          mvn -B -q -s ci/settings.xml -f supabase-connector/pom.xml clean install -DskipTests > "$RUNNER_TEMP/build.log" 2>&1 || { echo "connector build failed"; grep -E "ERROR" "$RUNNER_TEMP/build.log" | head -20; exit 1; }
+          n=mule-supabase-connector-0.1.0
+          rel="$RUNNER_TEMP/release"; m2="$RUNNER_TEMP/empty-m2"; app="$RUNNER_TEMP/app"
+          mkdir "$rel"
+          cp "supabase-connector/target/$n-mule-plugin.jar" "$rel/"
+          cp supabase-connector/pom.xml "$rel/$n.pom"
+          mvn -B -q -s ci/settings.xml -Dmaven.repo.local="$m2" org.apache.maven.plugins:maven-install-plugin:3.1.1:install-file -Dfile="$rel/$n-mule-plugin.jar" -DpomFile="$rel/$n.pom" -Dclassifier=mule-plugin -Dpackaging=jar || { echo "install of jar + pom failed"; exit 1; }
+          cp -r supabase-example "$app"
+          cp ci/mule/supabase-example.xml "$app/src/main/mule/"
+          cp ci/mule/supabase-example-test-suite.xml "$app/src/test/munit/"
+          mvn -B -s ci/settings.xml -Dmaven.repo.local="$m2" -f "$app/pom.xml" clean test > "$RUNNER_TEMP/mule.log" 2>&1
+          if ! ls "$app"/target/surefire-reports/TEST-*.xml > /dev/null 2>&1; then
+            echo "Mule did not produce test results:"; grep -E "ERROR|BUILD" "$RUNNER_TEMP/mule.log" | head -30; exit 1
+          fi
+          python3 ci/report.py "$app/target/surefire-reports/TEST-*.xml"
+      - name: Stop
+        if: always()
+        run: cd "$RUNNER_TEMP/stack" && supabase stop --no-backup > /dev/null 2>&1 || true

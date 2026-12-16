@@ -1,0 +1,17 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <!-- Public repositories only. No servers, no credentials. -->
+  <profiles>
+    <profile>
+      <id>public</id>
+      <repositories>
+        <repository><id>central</id><url>https://repo.maven.apache.org/maven2</url></repository>
+        <repository><id>mulesoft-releases</id><url>https://repository.mulesoft.org/releases/</url></repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository><id>central</id><url>https://repo.maven.apache.org/maven2</url></pluginRepository>
+        <pluginRepository><id>mulesoft-releases</id><url>https://repository.mulesoft.org/releases/</url></pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <activeProfiles><activeProfile>public</activeProfile></activeProfiles>
+</settings>

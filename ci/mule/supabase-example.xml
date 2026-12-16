@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:supabase="http://www.mulesoft.org/schema/mule/supabase"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/supabase http://www.mulesoft.org/schema/mule/supabase/current/mule-supabase.xsd">
+  <!-- Used only by the "Supabase local stack" workflow: URL and throwaway key come from the environment. -->
+  <supabase:config name="Local"><supabase:api-key-connection projectUrl="${GD_SUPABASE_URL}" apiKey="${GD_SUPABASE_KEY}"/></supabase:config>
+  <supabase:config name="WrongKey"><supabase:api-key-connection projectUrl="${GD_SUPABASE_URL}" apiKey="sb_secret_not_a_real_key"/></supabase:config>
+  <flow name="f-read">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $, status: "open"}, "application/json")]'/>
+    <supabase:select-rows config-ref="Local" table="gd_orders" order="id.asc" filters='#[write({id: "gt.2"}, "application/json")]'/>
+  </flow>
+  <flow name="f-paging">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $, status: "open"}, "application/json")]'/>
+    <supabase:select-rows config-ref="Local" table="gd_orders" order="id.asc" limit="2" offset="2"/>
+  </flow>
+  <flow name="f-insert">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $, status: "open"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write({id: 6, code: "c6"}, "application/json")]'/>
+    <supabase:select-rows config-ref="Local" table="gd_orders" order="id.asc" />
+  </flow>
+  <flow name="f-update">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $, status: "open"}, "application/json")]'/>
+    <supabase:update-rows config-ref="Local" table="gd_orders" filters='#[write({id: "eq.3"}, "application/json")]' changes='#[write({status: "paid"}, "application/json")]'/>
+    <supabase:select-rows config-ref="Local" table="gd_orders" order="id.asc" />
+  </flow>
+  <flow name="f-delete">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $, status: "open"}, "application/json")]'/>
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "in.(2,4)"}, "application/json")]'/>
+    <supabase:select-rows config-ref="Local" table="gd_orders" order="id.asc" />
+  </flow>
+  <flow name="f-upsert">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $, status: "open"}, "application/json")]'/>
+    <supabase:upsert-rows config-ref="Local" table="gd_orders" onConflict="code" rows='#[write({id: 2, code: "c2", status: "refunded"}, "application/json")]'/>
+    <supabase:select-rows config-ref="Local" table="gd_orders" order="id.asc" />
+  </flow>
+  <flow name="f-function">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $, status: "open"}, "application/json")]'/>
+    <supabase:call-function config-ref="Local" function="gd_add" arguments='#[write({a: 40, b: 2}, "application/json")]'/>
+  </flow>
+  <flow name="f-missing-table">
+    <supabase:select-rows config-ref="Local" table="gd_no_such_table"/>
+  </flow>
+  <flow name="f-wrong-key">
+    <supabase:select-rows config-ref="WrongKey" table="gd_orders"/>
+  </flow>
+  <flow name="f-unfiltered-delete">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({}, "application/json")]'/>
+  </flow>
+</mule>
