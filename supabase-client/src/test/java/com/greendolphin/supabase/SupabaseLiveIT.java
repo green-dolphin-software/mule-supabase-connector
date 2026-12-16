@@ -101,6 +101,21 @@ class SupabaseLiveIT {
     }
 
     @Test
+    void maxRowsStopsADeleteThatMatchesTooMuch() throws Exception {
+        seed(10);
+        assertKind(SupabaseException.Kind.CLIENT, 400, () -> c.delete("gd_orders", ALL, 1));
+        assertEquals(10, all().size());
+        assertEquals(1, json.readTree(c.delete("gd_orders", "{\"id\":\"eq.1\"}", 1)).size());
+    }
+
+    @Test
+    void maxRowsStopsAnUpdateThatMatchesTooMuch() throws Exception {
+        seed(10);
+        assertKind(SupabaseException.Kind.CLIENT, 400, () -> c.update("gd_orders", ALL, "{\"status\":\"paid\"}", 1));
+        for (JsonNode r : all()) assertEquals("open", r.path("status").asText());
+    }
+
+    @Test
     void upsertOnPrimaryKey() throws Exception {
         seed(2);
         c.upsert("gd_orders", "[{\"id\":2,\"code\":\"c2\",\"status\":\"paid\"},{\"id\":3,\"code\":\"c3\",\"status\":\"new\"}]", null);

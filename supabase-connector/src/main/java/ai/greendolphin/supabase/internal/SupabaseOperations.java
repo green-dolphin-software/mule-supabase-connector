@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 public class SupabaseOperations {
 
     @DisplayName("Select rows")
-    @Summary("Up to 1000 rows. Filters is a JSON object such as status: eq.open.")
+    @Summary("Returns 100 rows unless Limit is set; Limit is capped at 1000. Filters is a JSON object such as status: eq.open.")
     @Throws(SupabaseErrors.class)
     @MediaType(MediaType.APPLICATION_JSON)
     public String selectRows(@Connection SupabaseConnection c, String table, @Optional String columns, @Optional String filters, @Optional String order, @Optional Integer limit, @Optional Integer offset) {
@@ -39,19 +39,19 @@ public class SupabaseOperations {
     }
 
     @DisplayName("Update rows")
-    @Summary("At least one filter is required.")
+    @Summary("At least one filter is required. Set Max rows to refuse the update when more rows match.")
     @Throws(SupabaseErrors.class)
     @MediaType(MediaType.APPLICATION_JSON)
-    public String updateRows(@Connection SupabaseConnection c, String table, String filters, String changes) {
-        return call(() -> c.client().update(table, filters, changes));
+    public String updateRows(@Connection SupabaseConnection c, String table, String filters, String changes, @Optional Integer maxRows) {
+        return call(() -> c.client().update(table, filters, changes, maxRows));
     }
 
     @DisplayName("Delete rows")
-    @Summary("At least one filter is required. Returns the deleted rows.")
+    @Summary("At least one filter is required. Set Max rows to refuse the delete when more rows match. Returns the deleted rows.")
     @Throws(SupabaseErrors.class)
     @MediaType(MediaType.APPLICATION_JSON)
-    public String deleteRows(@Connection SupabaseConnection c, String table, String filters) {
-        return call(() -> c.client().delete(table, filters));
+    public String deleteRows(@Connection SupabaseConnection c, String table, String filters, @Optional Integer maxRows) {
+        return call(() -> c.client().delete(table, filters, maxRows));
     }
 
     @DisplayName("Call function")

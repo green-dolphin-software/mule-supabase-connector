@@ -54,4 +54,9 @@
   <flow name="f-unfiltered-delete">
     <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({}, "application/json")]'/>
   </flow>
+  <flow name="f-max-rows">
+    <supabase:delete-rows config-ref="Local" table="gd_orders" filters='#[write({id: "gte.0"}, "application/json")]'/>
+    <supabase:insert-rows config-ref="Local" table="gd_orders" rows='#[write((1 to 5) map {id: $, code: "c" ++ $}, "application/json")]'/>
+    <supabase:delete-rows config-ref="Local" table="gd_orders" maxRows="1" filters='#[write({id: "gte.0"}, "application/json")]'/>
+  </flow>
 </mule>

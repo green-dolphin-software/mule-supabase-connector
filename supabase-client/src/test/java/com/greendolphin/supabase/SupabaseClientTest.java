@@ -110,6 +110,86 @@ class SupabaseClientTest {
     }
 
     @Test
+    void emptyOrMatchAllFiltersAreRefusedForUpdateAndDelete() {
+        SupabaseClient c = c();
+        for (String v : new String[]{"neq.", "like.", "like.*", "like.%", "like.*%*", "ilike.", "ilike.%", "ilike.*", "match.", "match..*", "imatch.", "not.in.()", "not.in.( )", "not.like.", "not.ilike."}) {
+            String f = "{\"code\":\"" + v + "\"}";
+            assertThrows(SupabaseException.class, () -> c.delete("orders", f), v);
+            assertThrows(SupabaseException.class, () -> c.update("orders", f, "{\"a\":1}"), v);
+            assertThrows(SupabaseException.class, () -> c.delete("orders", "{\"id\":\"eq.1\",\"code\":\"" + v + "\"}"), v);
+        }
+        assertEquals(0, calls);
+        for (String v : new String[]{"eq.", "gte.0", "not.is.null", "neq.x", "like.ab*", "not.in.(1)"}) c.delete("orders", "{\"code\":\"" + v + "\"}");
+        assertEquals(6, calls);
+    }
+
+    @Test
+    void maxRowsIsSentAsAStrictPreference() {
+        SupabaseClient c = c();
+        c.delete("orders", "{\"id\":\"gte.0\"}", 1);
+        assertEquals("handling=strict,max-affected=1,return=representation", headers.getFirst("Prefer"));
+        c.update("orders", "{\"id\":\"gte.0\"}", "{\"a\":1}", 25);
+        assertEquals("handling=strict,max-affected=25,return=representation", headers.getFirst("Prefer"));
+        c.delete("orders", "{\"id\":\"gte.0\"}", null);
+        assertEquals("return=representation", headers.getFirst("Prefer"));
+        assertThrows(SupabaseException.class, () -> c.delete("orders", "{\"id\":\"gte.0\"}", 0));
+        assertEquals(3, calls);
+    }
+
+    @Test
+    void apikeyIsNotAFilterColumn() {
+        SupabaseClient c = c();
+        for (String k : new String[]{"apikey", "apiKey", "APIKEY"}) {
+            assertThrows(SupabaseException.class, () -> c.delete("orders", "{\"" + k + "\":\"eq.x\",\"status\":\"eq.open\"}"), k);
+            assertThrows(SupabaseException.class, () -> c.select("orders", null, "{\"" + k + "\":\"eq.x\"}", null, null, null), k);
+        }
+        assertEquals(0, calls);
+    }
+
+    @Test
+    void nulInAFilterValueIsRefused() {
+        assertThrows(SupabaseException.class, () -> c().select("orders", null, "{\"code\":\"eq.c1\\u0000zzz\"}", null, null, null));
+        assertEquals(0, calls);
+    }
+
+    @Test
+    void limitBelowOneIsRefused() {
+        SupabaseClient c = c();
+        for (int limit : new int[]{0, -5}) assertThrows(SupabaseException.class, () -> c.select("orders", null, null, null, limit, null));
+        assertEquals(0, calls);
+    }
+
+    @Test
+    void aReplyThatStallsInTheBodyTimesOut() throws Exception {
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        HttpServer stalled = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        stalled.createContext("/", ex -> {
+            ex.getRequestBody().readAllBytes();
+            ex.sendResponseHeaders(200, 1000);
+            ex.getResponseBody().write("[{\"id\":".getBytes(StandardCharsets.UTF_8));
+            ex.getResponseBody().flush();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            ex.close();
+        });
+        stalled.start();
+        try {
+            SupabaseClient c = new SupabaseClient("http://127.0.0.1:" + stalled.getAddress().getPort(), "sb_secret_TEST", null, java.time.Duration.ofSeconds(2));
+            SupabaseException e = assertTimeoutPreemptively(java.time.Duration.ofSeconds(15), () ->
+                    assertThrows(SupabaseException.class, () -> c.select("orders", null, null, null, null, null)));
+            assertEquals(SupabaseException.Kind.IO, e.kind());
+            assertNull(e.getCause());
+            assertFalse(e.getMessage().contains("sb_secret_TEST"));
+        } finally {
+            release.countDown();
+            stalled.stop(0);
+        }
+    }
+
+    @Test
     void badKeysAndUrlsAreRefused() {
         for (String u : new String[]{"http://example.com", "https://user@example.com", "https://example.com/rest", "https://example.com?a=1", "ftp://example.com", "not a url", ""}) {
             assertThrows(SupabaseException.class, () -> new SupabaseClient(u, "k", null), u);

@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -19,6 +18,10 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 /**
@@ -33,11 +36,12 @@ public class SupabaseClient {
             .setNodeFactory(JsonNodeFactory.withExactBigDecimals(true));
     private static final Pattern NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,62}");
     private static final Pattern CONDITION = Pattern.compile("(?s)(not\\.)?(eq|neq|gt|gte|lt|lte|like|ilike|match|imatch|is|in|cs|cd)\\..*");
-    private static final Set<String> RESERVED = Set.of("select", "order", "limit", "offset", "columns", "on_conflict", "and", "or", "not");
+    private static final Set<String> RESERVED = Set.of("select", "order", "limit", "offset", "columns", "on_conflict", "and", "or", "not", "apikey");
 
     private final String baseUrl;
     private final String key;
     private final String schema;
+    private final Duration callTimeout;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     /**
@@ -46,6 +50,12 @@ public class SupabaseClient {
      * @param schema a schema exposed by the Data API, or null for the project's default
      */
     public SupabaseClient(String baseUrl, String apiKey, String schema) {
+        this(baseUrl, apiKey, schema, Duration.ofSeconds(60));
+    }
+
+    /** @param callTimeout limit for the whole call, including reading the reply body */
+    SupabaseClient(String baseUrl, String apiKey, String schema, Duration callTimeout) {
+        this.callTimeout = callTimeout;
         String b = baseUrl == null ? "" : baseUrl.strip();
         if (b.endsWith("/")) b = b.substring(0, b.length() - 1);
         checkBaseUrl(b);
@@ -112,6 +122,8 @@ public class SupabaseClient {
                 String column = name(f.getKey(), "filter column");
                 if (RESERVED.contains(column.toLowerCase(Locale.ROOT))) throw bad("Invalid filter column name");
                 if (!f.getValue().isTextual() || !CONDITION.matcher(f.getValue().asText()).matches()) throw bad("Each filter must be text such as eq.5 or in.(1,2)");
+                if (f.getValue().asText().indexOf(0) >= 0) throw bad("A filter value may not contain the NUL character");
+                if (required && matchesAlmostEverything(f.getValue().asText())) throw bad("A filter for update or delete has an empty value or a match-all pattern. Check that its variable is set");
                 if (q.length() > 0) q.append('&');
                 q.append(column).append('=').append(enc(f.getValue().asText()));
             }
@@ -120,12 +132,39 @@ public class SupabaseClient {
         return q.toString();
     }
 
+    /**
+     * True for conditions that an empty variable typically produces and that match every or nearly every row, such as
+     * "neq.", "like.*" or "not.in.()". An "eq." with an empty value is a real filter and is not one of them.
+     */
+    static boolean matchesAlmostEverything(String condition) {
+        boolean negated = condition.startsWith("not.");
+        String rest = negated ? condition.substring(4) : condition;
+        int dot = rest.indexOf('.');
+        String op = rest.substring(0, dot);
+        String value = rest.substring(dot + 1);
+        switch (op) {
+            case "neq":
+                return !negated && value.isEmpty();
+            case "match":
+            case "imatch":
+                return !negated && value.matches("[.*^$]*");
+            case "like":
+            case "ilike":
+                return value.isEmpty() || (!negated && value.matches("[*%]+"));
+            case "in":
+                return negated && value.matches("\\(\\s*\\)");
+            default:
+                return false;
+        }
+    }
+
     public String select(String table, String columns, String filtersJson, String order, Integer limit, Integer offset) {
+        if (limit != null && limit < 1) throw bad("Limit must be 1 or more");
         StringBuilder q = new StringBuilder("?select=").append(enc(columns == null || columns.isBlank() ? "*" : columns));
         String f = filters(filtersJson, false);
         if (!f.isEmpty()) q.append('&').append(f);
         if (order != null && !order.isBlank()) q.append("&order=").append(enc(order));
-        q.append("&limit=").append(limit == null ? 100 : Math.max(1, Math.min(limit, 1000)));
+        q.append("&limit=").append(limit == null ? 100 : Math.min(limit, 1000));
         q.append("&offset=").append(offset == null ? 0 : Math.max(0, offset));
         return send("GET", "/" + name(table, "table") + q, null, null, "select");
     }
@@ -146,13 +185,29 @@ public class SupabaseClient {
     }
 
     public String update(String table, String filtersJson, String changesJson) {
+        return update(table, filtersJson, changesJson, null);
+    }
+
+    /** @param maxRows if set, Supabase refuses the whole update when more rows than this match (PostgREST 12.2+) */
+    public String update(String table, String filtersJson, String changesJson, Integer maxRows) {
         JsonNode changes = json(changesJson, "Changes must be a JSON object");
         if (!changes.isObject() || changes.isEmpty()) throw bad("Changes must be a JSON object with at least one column");
-        return send("PATCH", "/" + name(table, "table") + "?" + filters(filtersJson, true), changes.toString(), "return=representation", "update");
+        return send("PATCH", "/" + name(table, "table") + "?" + filters(filtersJson, true), changes.toString(), writePreference(maxRows), "update");
     }
 
     public String delete(String table, String filtersJson) {
-        return send("DELETE", "/" + name(table, "table") + "?" + filters(filtersJson, true), null, "return=representation", "delete");
+        return delete(table, filtersJson, null);
+    }
+
+    /** @param maxRows if set, Supabase refuses the whole delete when more rows than this match (PostgREST 12.2+) */
+    public String delete(String table, String filtersJson, Integer maxRows) {
+        return send("DELETE", "/" + name(table, "table") + "?" + filters(filtersJson, true), null, writePreference(maxRows), "delete");
+    }
+
+    private static String writePreference(Integer maxRows) {
+        if (maxRows == null) return "return=representation";
+        if (maxRows < 1) throw bad("Max rows must be 1 or more");
+        return "handling=strict,max-affected=" + maxRows + ",return=representation";
     }
 
     public String callFunction(String function, String argumentsJson) {
@@ -170,7 +225,7 @@ public class SupabaseClient {
     private String send(String method, String path, String body, String prefer, String label) {
         HttpResponse<String> resp;
         try {
-            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + "/rest/v1" + path)).timeout(Duration.ofSeconds(60))
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + "/rest/v1" + path)).timeout(callTimeout)
                     .header("apikey", key).header("Accept", "application/json");
             // Secret keys go on apikey only; a legacy service_role key is a JWT and is also sent as the bearer token.
             if (key.startsWith("eyJ")) b.header("Authorization", "Bearer " + key);
@@ -178,11 +233,19 @@ public class SupabaseClient {
             if (prefer != null) b.header("Prefer", prefer);
             if (body != null) b.header("Content-Type", "application/json");
             b.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
-            resp = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+            // The request timeout stops counting once headers arrive, so the whole call, body included, is limited here.
+            CompletableFuture<HttpResponse<String>> call = http.sendAsync(b.build(), HttpResponse.BodyHandlers.ofString());
+            try {
+                resp = call.get(callTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (TimeoutException | InterruptedException e) {
+                call.cancel(true);
+                if (e instanceof InterruptedException) throw (InterruptedException) e;
+                throw new SupabaseException(SupabaseException.Kind.IO, -1, "Supabase " + label + " timed out");
+            }
         } catch (IllegalArgumentException e) {
             throw bad("Supabase request could not be built");
-        } catch (IOException e) {
-            throw new SupabaseException(SupabaseException.Kind.IO, -1, "Supabase " + label + " failed: " + e.getClass().getSimpleName());
+        } catch (ExecutionException e) {
+            throw new SupabaseException(SupabaseException.Kind.IO, -1, "Supabase " + label + " failed: " + e.getCause().getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SupabaseException(SupabaseException.Kind.IO, -1, "Supabase " + label + " interrupted");

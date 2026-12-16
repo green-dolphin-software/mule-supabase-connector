@@ -11,7 +11,7 @@ import org.mule.sdk.api.annotation.semantics.security.Password;
 import org.mule.sdk.api.connectivity.CachedConnectionProvider;
 import org.mule.sdk.api.connectivity.ConnectionValidationResult;
 
-/** Machine-to-machine (client credentials) connection to one Supabase tenant. By Green Dolphin Software. */
+/** API key connection to the Data API of one Supabase project. By Green Dolphin Software. */
 @Alias("api-key")
 @DisplayName("API key")
 public class SupabaseConnectionProvider implements CachedConnectionProvider<SupabaseConnection> {

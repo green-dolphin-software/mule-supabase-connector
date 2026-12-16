@@ -23,4 +23,5 @@
   <munit:test name="mule-missing-table" expectedErrorType="SUPABASE:NOT_FOUND"><munit:execution><flow-ref name="f-missing-table"/></munit:execution></munit:test>
   <munit:test name="mule-wrong-key" expectedErrorType="SUPABASE:AUTH"><munit:execution><flow-ref name="f-wrong-key"/></munit:execution></munit:test>
   <munit:test name="mule-unfiltered-delete" expectedErrorType="SUPABASE:CLIENT"><munit:execution><flow-ref name="f-unfiltered-delete"/></munit:execution></munit:test>
+  <munit:test name="mule-max-rows" expectedErrorType="SUPABASE:CLIENT"><munit:execution><flow-ref name="f-max-rows"/></munit:execution></munit:test>
 </mule>
