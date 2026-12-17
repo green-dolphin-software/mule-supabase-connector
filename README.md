@@ -146,7 +146,7 @@ A flow that reads up to 20 open orders, closes the cheap ones (at most 5 rows), 
 <flow name="openOrders">
   <supabase:select-rows config-ref="Supabase_Config" table="orders" limit="20"
       order="id.asc" filters='#[write({status: "eq.open"}, "application/json")]'/>
-  <logger level="INFO" message="#[sizeOf(read(payload, 'application/json'))] open orders"/>
+  <logger level="INFO" message="#[sizeOf(read(payload, 'application/json')) ++ ' open orders']"/>
 
   <supabase:update-rows config-ref="Supabase_Config" table="orders" maxRows="5"
       filters='#[write({status: "eq.open", total: "lt.10"}, "application/json")]'
