@@ -4,41 +4,14 @@
 
 A free Mule 4 connector for the Supabase Data API: read and write rows and call database functions, by Green Dolphin Software.
 
-Status: **tested against Supabase's official local stack, not yet against a hosted project.** For Mule 4.6 or later (Java 17). Not affiliated with or endorsed by Supabase or MuleSoft.
+Status: **tested against Supabase's official local stack, not yet against a hosted project.** Not affiliated with or endorsed by Supabase or MuleSoft.
 
-## Operations
+## Overview
 
-| Operation | Data API call |
-|---|---|
-| `supabase:select-rows` | `GET /rest/v1/{table}` (columns, filters, order, limit up to 1000, offset) |
-| `supabase:insert-rows` | `POST /rest/v1/{table}` (one row or an array) |
-| `supabase:upsert-rows` | `POST /rest/v1/{table}` with `resolution=merge-duplicates` |
-| `supabase:update-rows` | `PATCH /rest/v1/{table}` (at least one filter required) |
-| `supabase:delete-rows` | `DELETE /rest/v1/{table}` (at least one filter required) |
-| `supabase:call-function` | `POST /rest/v1/rpc/{function}` |
-
-Filters are a JSON object of column to PostgREST condition, for example `{"status": "eq.open", "total": "gt.100"}`. All filters must match. A column named `apikey` cannot be used as a filter, because Supabase gateways can read the API key from a query parameter of that name.
-
-## Before you use it
-
-- **`select-rows` returns 100 rows unless you set `limit`, and `limit` is capped at 1000.** Page with `offset` to read more.
-- **A filter alone does not limit how many rows `update-rows` or `delete-rows` change.** `{"id": "gte.0"}` or `{"id": "not.is.null"}` matches the whole table. Set `maxRows` and Supabase refuses the whole update or delete if more rows match (needs PostgREST 12.2 or later). The connector also refuses some conditions that an empty variable produces, such as `neq.`, `gt.`, `like.*`, `not.in.()` and `cs.{}`, but it cannot catch every broad filter.
-- **Do not build `in.(...)` or `like` filters from user input**: a value such as `1,2,3` or `%` widens the match. `eq.` with user input is safe.
-- **Each call is limited to 60 seconds, including reading the reply,** and then fails with `SUPABASE:CONNECTIVITY`. If an insert, upsert, update, delete or function call times out, the change may still have been made.
-- **Test connection does not check the key.** It succeeds with a wrong key; the first real call is what finds out.
-
-Connection `supabase:api-key-connection`: your project URL (https), a secret key for server-side use, and optionally a schema. A secret key bypasses row level security, so keep it in secure properties, never log it and never commit it. Typed errors: `SUPABASE:AUTH`, `RATE_LIMIT`, `NOT_FOUND`, `CLIENT`, `SERVER`, `CONNECTIVITY`. Error messages never contain the key, table names or Supabase's message text. Writes are never retried.
-
-```xml
-<supabase:config name="Supabase_Config">
-  <supabase:api-key-connection projectUrl="${supabase.url}" apiKey="${supabase.key}"/>
-</supabase:config>
-
-<flow name="openOrders">
-  <supabase:select-rows config-ref="Supabase_Config" table="orders" limit="20"
-      filters='#[write({status: "eq.open"}, "application/json")]'/>
-</flow>
-```
+- **What it does:** six operations on a Supabase project's Data API (PostgREST): select, insert, upsert, update and delete rows, and call a database function. Each returns Supabase's JSON text.
+- **Who it is for:** Mule 4.6 or later (Java 17) developers who need to read or write Supabase tables from a flow.
+- **What it needs:** a Supabase project URL (https) and a secret key for server-side use. Tables and functions must be exposed by the Data API.
+- **What it does NOT do:** no sign-in or user management, no Storage, Realtime or Edge Functions, no schema changes, no retries and no paging for you (use `offset`). Update and delete refuse to run without a filter.
 
 ## Install
 
@@ -58,6 +31,166 @@ mvn install:install-file -Dfile=mule-supabase-connector-0.1.0-mule-plugin.jar -D
 ```
 
 The connector's parent is not in Maven Central: add `https://repository.mulesoft.org/releases/` as a repository and as a plugin repository in your Maven `settings.xml`.
+
+## Setup
+
+Add a `supabase:config` with a `supabase:api-key-connection`:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `projectUrl` | yes | Your project URL, for example `https://abcdefgh.supabase.co`. Must be https (http only for `localhost` or `127.0.0.1`), with no path, query or user info. |
+| `apiKey` | yes | A secret key (`sb_secret_...`) or a legacy `service_role` key. Printable ASCII only. Sent on the `apikey` header; a legacy key (a JWT) is also sent as the bearer token. |
+| `schema` | no | A schema exposed by the Data API. Empty means the project's default schema. Letters, digits and underscore, up to 63 characters. |
+
+- **Where to get them:** the project URL and keys are in your Supabase project dashboard (API keys / project settings).
+- **Permissions:** a secret key bypasses row level security, so it can read and write every exposed table. The smallest permissions needed are not documented in the source or SPEC. Keep the key in secure properties, never log it and never commit it.
+- **Test connection does not check the key.** It succeeds with a wrong key; the first real call finds out.
+
+```xml
+<supabase:config name="Supabase_Config">
+  <supabase:api-key-connection projectUrl="${supabase.url}" apiKey="${secure::supabase.key}"/>
+</supabase:config>
+```
+
+## Operations
+
+Table, function, schema and column names must match `[A-Za-z_][A-Za-z0-9_]{0,62}`. All operations return a JSON string (`application/json`). An empty reply body is returned as `null`.
+
+**Filters** (select, update, delete) are a JSON object of column to PostgREST condition, for example `{"status": "eq.open", "total": "gt.100"}`. All filters must match. Each value must be text starting with `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `ilike`, `match`, `imatch`, `is`, `in`, `cs` or `cd`, then a dot, optionally prefixed with `not.`. These column names cannot be used as filters: `select`, `order`, `limit`, `offset`, `columns`, `on_conflict`, `and`, `or`, `not`, `apikey`.
+
+### `supabase:select-rows`
+
+`GET /rest/v1/{table}`
+
+| Input | Type | Required | Notes |
+|---|---|---|---|
+| `table` | string | yes | |
+| `columns` | string | no | Default `*`. |
+| `filters` | JSON string | no | See above. |
+| `order` | string | no | PostgREST order, for example `created_at.desc`. |
+| `limit` | integer | no | Default 100, minimum 1, capped at 1000. |
+| `offset` | integer | no | Default 0. Use it to page. |
+
+Output: a JSON array of rows, for example `[{"id":1,"status":"open","total":120}]`.
+
+### `supabase:insert-rows`
+
+`POST /rest/v1/{table}`
+
+| Input | Type | Required | Notes |
+|---|---|---|---|
+| `table` | string | yes | |
+| `rows` | JSON string | yes | One object or an array of objects. |
+
+Output: the inserted rows as a JSON array.
+
+### `supabase:upsert-rows`
+
+`POST /rest/v1/{table}` with `resolution=merge-duplicates`.
+
+| Input | Type | Required | Notes |
+|---|---|---|---|
+| `table` | string | yes | |
+| `rows` | JSON string | yes | One object or an array of objects. |
+| `onConflict` | string | no | Comma-separated columns. Default: the primary key. |
+
+Output: the written rows as a JSON array.
+
+### `supabase:update-rows`
+
+`PATCH /rest/v1/{table}`
+
+| Input | Type | Required | Notes |
+|---|---|---|---|
+| `table` | string | yes | |
+| `filters` | JSON string | yes | At least one filter. |
+| `changes` | JSON string | yes | A JSON object with at least one column. |
+| `maxRows` | integer | no | Minimum 1. Supabase refuses the whole update if more rows match (needs PostgREST 12.2 or later). |
+
+Output: the updated rows as a JSON array.
+
+### `supabase:delete-rows`
+
+`DELETE /rest/v1/{table}`
+
+| Input | Type | Required | Notes |
+|---|---|---|---|
+| `table` | string | yes | |
+| `filters` | JSON string | yes | At least one filter. |
+| `maxRows` | integer | no | Minimum 1. Supabase refuses the whole delete if more rows match (needs PostgREST 12.2 or later). |
+
+Output: the deleted rows as a JSON array.
+
+### `supabase:call-function`
+
+`POST /rest/v1/rpc/{function}`
+
+| Input | Type | Required | Notes |
+|---|---|---|---|
+| `function` | string | yes | A database function exposed by the Data API. |
+| `arguments` | JSON string | no | A JSON object of named arguments. Default `{}`. |
+
+Output: whatever the function returns, as JSON.
+
+## Example
+
+A flow that reads up to 20 open orders, closes the cheap ones (at most 5 rows), and returns the result:
+
+```xml
+<supabase:config name="Supabase_Config">
+  <supabase:api-key-connection projectUrl="${supabase.url}" apiKey="${secure::supabase.key}"/>
+</supabase:config>
+
+<flow name="openOrders">
+  <supabase:select-rows config-ref="Supabase_Config" table="orders" limit="20"
+      order="id.asc" filters='#[write({status: "eq.open"}, "application/json")]'/>
+  <logger level="INFO" message="#[sizeOf(read(payload, 'application/json'))] open orders"/>
+
+  <supabase:update-rows config-ref="Supabase_Config" table="orders" maxRows="5"
+      filters='#[write({status: "eq.open", total: "lt.10"}, "application/json")]'
+      changes='#[write({status: "closed"}, "application/json")]'/>
+</flow>
+```
+
+Sample output of the update (a JSON array of the changed rows):
+
+```json
+[{"id": 7, "status": "closed", "total": 8}]
+```
+
+## Errors and fixes
+
+Typed errors are in the `SUPABASE` namespace. Error messages never contain the key, table names or Supabase's message text; they look like `Supabase select returned HTTP 400`.
+
+| Error | Cause | What to do |
+|---|---|---|
+| `SUPABASE:AUTH` | HTTP 401 or 403: wrong or revoked key, or the role is not allowed. | Check the key and its permissions. |
+| `SUPABASE:NOT_FOUND` | HTTP 404: table or function does not exist or is not exposed to the Data API (or the wrong schema). | Check the name, `schema` and exposed schemas. |
+| `SUPABASE:RATE_LIMIT` | HTTP 429. | Slow down and try again later. |
+| `SUPABASE:CLIENT` | Other HTTP 4xx (for example a bad column or value), or input refused before sending: bad name, invalid JSON, missing filter on update/delete, empty-value or match-all filter, `limit` or `maxRows` below 1, or `maxRows` exceeded. | Fix the input. For `maxRows`, narrow the filter. |
+| `SUPABASE:SERVER` | HTTP 5xx from Supabase. | Try again later; check the project is not paused. |
+| `SUPABASE:CONNECTIVITY` | Network failure, or the call took longer than 60 seconds. | Check the URL and network. After a timeout on a write or function call, check whether the change was made before repeating it. |
+
+An invalid project URL or key in the connection fails when the connection is created.
+
+## Limits and privacy
+
+- **Before you use it, read these:**
+  - `select-rows` returns 100 rows unless you set `limit`, and `limit` is capped at 1000. Page with `offset`.
+  - A filter alone does not limit how many rows `update-rows` or `delete-rows` change. `{"id": "gte.0"}` or `{"id": "not.is.null"}` matches the whole table. Set `maxRows`. The connector also refuses some conditions that an empty variable produces, such as `neq.`, `gt.`, `like.*`, `not.in.()` and `cs.{}`, but it cannot catch every broad filter.
+  - Do not build `in.(...)` or `like` filters from user input: a value such as `1,2,3` or `%` widens the match. `eq.` with user input is safe.
+- **Time limit:** each call is limited to 60 seconds, including reading the reply; connecting is limited to 10 seconds.
+- **Retries:** none. Writes are never retried, and neither are reads.
+- **Rate and size limits:** the connector sets none of its own beyond the row limit above. Supabase's own limits apply; hosted-project limits were not tested.
+- **Privacy:** requests go only to the project URL you configure, with your key in the request headers. The connector stores nothing and has no telemetry.
+
+## Versions and changes
+
+- 0.1.0: first release (the six operations above).
+
+## Support
+
+https://greendolphin.ai/contact
 
 ## How it was tested
 
