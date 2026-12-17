@@ -4,6 +4,8 @@
 
 A free Mule 4 connector for the Supabase Data API: read and write rows and call database functions, by Green Dolphin Software.
 
+Page: [greendolphin.ai/plugins/mule-supabase](https://greendolphin.ai/plugins/mule-supabase)
+
 Status: **tested against Supabase's official local stack, not yet against a hosted project.** Not affiliated with or endorsed by Supabase or MuleSoft.
 
 ## Overview
@@ -15,7 +17,7 @@ Status: **tested against Supabase's official local stack, not yet against a host
 
 ## Install
 
-Download `mule-supabase-connector-0.1.0-mule-plugin.jar` and `mule-supabase-connector-0.1.0.pom` from the release (the client code is packed inside the jar):
+Download `mule-supabase-connector-0.1.0-mule-plugin.jar` and `mule-supabase-connector-0.1.0.pom` from [the latest release](https://github.com/green-dolphin-software/mule-supabase-connector/releases/latest) (the client code is packed inside the jar):
 
 ```
 mvn install:install-file -Dfile=mule-supabase-connector-0.1.0-mule-plugin.jar -DpomFile=mule-supabase-connector-0.1.0.pom -Dclassifier=mule-plugin -Dpackaging=jar
@@ -39,11 +41,11 @@ Add a `supabase:config` with a `supabase:api-key-connection`:
 | Field | Required | Meaning |
 |---|---|---|
 | `projectUrl` | yes | Your project URL, for example `https://abcdefgh.supabase.co`. Must be https (http only for `localhost` or `127.0.0.1`), with no path, query or user info. |
-| `apiKey` | yes | A secret key (`sb_secret_...`) or a legacy `service_role` key. Printable ASCII only. Sent on the `apikey` header; a legacy key (a JWT) is also sent as the bearer token. |
+| `apiKey` | yes | Use a secret key (`sb_secret_...`). Supabase is deprecating the `anon` and `service_role` keys in early 2027, so a legacy `service_role` key works only until then. Printable ASCII only. Sent on the `apikey` header; a legacy key (a JWT) is also sent as the bearer token. |
 | `schema` | no | A schema exposed by the Data API. Empty means the project's default schema. Letters, digits and underscore, up to 63 characters. |
 
-- **Where to get them:** the project URL and keys are in your Supabase project dashboard (API keys / project settings).
-- **Permissions:** a secret key bypasses row level security, so it can read and write every exposed table. The smallest permissions needed are not documented in the source or SPEC. Keep the key in secure properties, never log it and never commit it.
+- **Where to get them:** the project URL and keys are in your Supabase project dashboard: open Settings, then API Keys.
+- **Permissions:** a secret key always runs as `service_role`, with full access to the project's data, and it cannot be narrowed by row level security policies. It can read and write every exposed table. Keep the key in secure properties, never log it and never commit it.
 - **Test connection does not check the key.** It succeeds with a wrong key; the first real call finds out.
 
 ```xml
@@ -71,7 +73,7 @@ Table, function, schema and column names must match `[A-Za-z_][A-Za-z0-9_]{0,62}
 | `limit` | integer | no | Default 100, minimum 1, capped at 1000. |
 | `offset` | integer | no | Default 0. Use it to page. |
 
-Output: a JSON array of rows, for example `[{"id":1,"status":"open","total":120}]`.
+Output: a JSON array of rows (shortened example: `[{"id":1,"status":"open","total":120}]`).
 
 ### `supabase:insert-rows`
 
@@ -152,7 +154,7 @@ A flow that reads up to 20 open orders, closes the cheap ones (at most 5 rows), 
 </flow>
 ```
 
-Sample output of the update (a JSON array of the changed rows):
+Shortened example of the update output (a JSON array of the changed rows):
 
 ```json
 [{"id": 7, "status": "closed", "total": 8}]
