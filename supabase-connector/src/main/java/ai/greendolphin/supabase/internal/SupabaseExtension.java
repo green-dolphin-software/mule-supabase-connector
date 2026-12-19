@@ -10,7 +10,7 @@ import org.mule.sdk.api.meta.JavaVersion;
 /** Supabase for Mule 4, by Green Dolphin Software. */
 @JavaVersionSupport({JavaVersion.JAVA_17})
 @Xml(prefix = "supabase")
-@Extension(name = "Supabase")
+@Extension(name = "Green Dolphin connector for use with Supabase")
 @Configurations(SupabaseConfiguration.class)
 @ErrorTypes(SupabaseError.class)
 public class SupabaseExtension {

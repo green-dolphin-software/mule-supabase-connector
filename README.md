@@ -1,4 +1,4 @@
-# Supabase for Mule 4
+# Green Dolphin connector for use with Supabase
 
 <img src="assets/icon.svg" alt="" width="96">
 
@@ -6,7 +6,7 @@ A free Mule 4 connector for the Supabase Data API: read and write rows and call 
 
 Page: [greendolphin.ai/plugins/mule-supabase](https://greendolphin.ai/plugins/mule-supabase)
 
-Status: **tested against Supabase's official local stack, not yet against a hosted project.** Not affiliated with or endorsed by Supabase or MuleSoft.
+Status: **tested against Supabase's official local stack, not yet against a hosted project.** This connector is independent of Supabase and MuleSoft and is not endorsed by either; Supabase is a trademark of Supabase Inc..
 
 ## Overview
 
@@ -17,17 +17,17 @@ Status: **tested against Supabase's official local stack, not yet against a host
 
 ## Install
 
-Download `mule-supabase-connector-0.1.1-mule-plugin.jar` and `mule-supabase-connector-0.1.1.pom` from [the latest release](https://github.com/green-dolphin-software/mule-supabase-connector/releases/latest) (the client code is packed inside the jar):
+Download `mule-supabase-connector-0.1.2-mule-plugin.jar` and `mule-supabase-connector-0.1.2.pom` from [the latest release](https://github.com/green-dolphin-software/mule-supabase-connector/releases/latest) (the client code is packed inside the jar):
 
 ```
-mvn install:install-file -Dfile=mule-supabase-connector-0.1.1-mule-plugin.jar -DpomFile=mule-supabase-connector-0.1.1.pom -Dclassifier=mule-plugin -Dpackaging=jar
+mvn install:install-file -Dfile=mule-supabase-connector-0.1.2-mule-plugin.jar -DpomFile=mule-supabase-connector-0.1.2.pom -Dclassifier=mule-plugin -Dpackaging=jar
 ```
 
 ```xml
 <dependency>
   <groupId>ai.greendolphin.connectors</groupId>
   <artifactId>mule-supabase-connector</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
   <classifier>mule-plugin</classifier>
 </dependency>
 ```
@@ -188,7 +188,8 @@ An invalid project URL or key in the connection fails when the connection is cre
 
 ## Versions and changes
 
-- 0.1.1: current release. Our own icon now shows inside the connector file (Studio and the Mule tools), and the connector file carries full project details (description, MIT licence, authors, source link). No change to what the operations do.
+- 0.1.2: current release (see Install). Display name is now "Green Dolphin connector for use with Supabase", as Supabase's trademark rules ask. Nothing else changes: same Maven coordinates, same `supabase:` prefix, same operations and error codes.
+- 0.1.1: Our own icon now shows inside the connector file (Studio and the Mule tools), and the connector file carries full project details (description, MIT licence, authors, source link). No change to what the operations do.
 - 0.1.0: first release (the six operations above).
 
 ## Support
