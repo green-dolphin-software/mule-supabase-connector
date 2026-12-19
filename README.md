@@ -1,4 +1,4 @@
-# Supabase for Mule 4
+# Green Dolphin connector for use with Supabase
 
 <img src="assets/icon.svg" alt="" width="96">
 
@@ -6,7 +6,7 @@ A free Mule 4 connector for the Supabase Data API: read and write rows and call 
 
 Page: [greendolphin.ai/plugins/mule-supabase](https://greendolphin.ai/plugins/mule-supabase)
 
-Status: **tested against Supabase's official local stack, not yet against a hosted project.** Not affiliated with or endorsed by Supabase or MuleSoft.
+Status: **tested against Supabase's official local stack, not yet against a hosted project.** This connector is independent of Supabase and MuleSoft and is not endorsed by either; Supabase is a trademark of Supabase Inc..
 
 ## Overview
 
