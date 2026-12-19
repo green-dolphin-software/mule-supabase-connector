@@ -21,17 +21,17 @@ Status: **tested against Supabase's official local stack, not yet against a host
 
 ## Install
 
-Download `mule-supabase-connector-0.1.1-mule-plugin.jar` and `mule-supabase-connector-0.1.1.pom` from [the latest release](https://github.com/green-dolphin-software/mule-supabase-connector/releases/latest) (the client code is packed inside the jar):
+Download `mule-supabase-connector-0.1.2-mule-plugin.jar` and `mule-supabase-connector-0.1.2.pom` from [the latest release](https://github.com/green-dolphin-software/mule-supabase-connector/releases/latest) (the client code is packed inside the jar):
 
 ```
-mvn install:install-file -Dfile=mule-supabase-connector-0.1.1-mule-plugin.jar -DpomFile=mule-supabase-connector-0.1.1.pom -Dclassifier=mule-plugin -Dpackaging=jar
+mvn install:install-file -Dfile=mule-supabase-connector-0.1.2-mule-plugin.jar -DpomFile=mule-supabase-connector-0.1.2.pom -Dclassifier=mule-plugin -Dpackaging=jar
 ```
 
 ```xml
 <dependency>
   <groupId>ai.greendolphin.connectors</groupId>
   <artifactId>mule-supabase-connector</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
   <classifier>mule-plugin</classifier>
 </dependency>
 ```
@@ -192,7 +192,8 @@ An invalid project URL or key in the connection fails when the connection is cre
 
 ## Versions and changes
 
-- 0.1.1: current release. Our own icon now shows inside the connector file (Studio and the Mule tools), and the connector file carries full project details (description, MIT licence, authors, source link). No change to what the operations do.
+- 0.1.2: current release (see Install). Display name is now "Green Dolphin connector for use with Supabase".
+- 0.1.1: Our own icon now shows inside the connector file (Studio and the Mule tools), and the connector file carries full project details (description, MIT licence, authors, source link). No change to what the operations do.
 - 0.1.0: first release (the six operations above).
 
 ## Support
