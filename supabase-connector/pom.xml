@@ -11,7 +11,7 @@
   <version>0.1.2</version>
   <packaging>mule-extension</packaging>
   <properties><min.mule.version>4.6.0</min.mule.version></properties>
-  <name>Green Dolphin connector for use with Supabase (Mule 4, by Green Dolphin Software)</name>
+  <name>Green Dolphin connector for use with Supabase</name>
   <description>Free Mule 4 connector for Supabase: select, insert, upsert, update and delete rows and call database functions through the REST API. By Green Dolphin Software. Independent of Supabase and MuleSoft; not endorsed by either.</description>
   <url>https://greendolphin.ai/plugins/mule-supabase</url>
   <licenses><license><name>MIT License</name><url>https://github.com/green-dolphin-software/mule-supabase-connector/blob/main/LICENSE</url><distribution>repo</distribution></license></licenses>
