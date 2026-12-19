@@ -1,4 +1,4 @@
-# SPEC - Green Dolphin connector for use with Supabase (Mule 4, by Green Dolphin Software)
+# SPEC - Green Dolphin connector for use with Supabase
 
 Tested against a local mock server and, in the manual GitHub Actions workflow, against Supabase's official local stack (CLI 2.58.5). Not yet tested against a hosted project.
 
